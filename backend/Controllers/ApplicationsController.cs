@@ -1,5 +1,6 @@
 using backend.Models;
 using backend.Services;
+using backend.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
@@ -11,11 +12,13 @@ namespace backend.Controllers
     public class ApplicationsController : ControllerBase
     {
         private readonly ApplicationService _applicationService;
+        private readonly JobOfferService _jobOfferService;
         private readonly ILogger<ApplicationsController> _logger;
 
-        public ApplicationsController(ApplicationService applicationService, ILogger<ApplicationsController> logger)
+        public ApplicationsController(ApplicationService applicationService, JobOfferService jobOfferService, ILogger<ApplicationsController> logger)
         {
             _applicationService = applicationService;
+            _jobOfferService = jobOfferService;
             _logger = logger;
         }
 
@@ -41,9 +44,9 @@ namespace backend.Controllers
             await _applicationService.GetByJobOfferIdAsync(jobOfferId);
 
         [HttpPost]
-        public async Task<IActionResult> Post([FromBody] dynamic body)
+        public async Task<IActionResult> Post([FromBody] ApplicationCreateDto dto)
         {
-            if (body?.jobOfferId == null)
+            if (string.IsNullOrEmpty(dto.JobOfferId))
             {
                 return BadRequest("jobOfferId is required");
             }
@@ -58,9 +61,10 @@ namespace backend.Controllers
             {
                 Id = MongoDB.Bson.ObjectId.GenerateNewId().ToString(),
                 UserId = userId,
-                JobOfferId = (string)body.jobOfferId,
+                JobOfferId = dto.JobOfferId,
                 Status = "pending",
-                AppliedAt = DateTime.UtcNow
+                AppliedAt = DateTime.UtcNow,
+                // Optionally map other fields from dto if needed
             };
 
             await _applicationService.CreateAsync(newApplication);
@@ -101,7 +105,7 @@ namespace backend.Controllers
         }
 
         [HttpGet("status")]
-        public async Task<ActionResult<List<Application>>> GetMyStatus()
+        public async Task<ActionResult<List<object>>> GetMyStatus()
         {
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId))
@@ -110,7 +114,22 @@ namespace backend.Controllers
             }
 
             var applications = await _applicationService.GetByUserIdAsync(userId);
-            return applications;
+            var result = new List<object>();
+            foreach (var app in applications)
+            {
+                var job = await _jobOfferService.GetAsync(app.JobOfferId);
+                result.Add(new {
+                    id = app.Id,
+                    status = app.Status,
+                    createdAt = app.AppliedAt,
+                    updatedAt = app.UpdatedAt,
+                    job = job == null ? null : new {
+                        title = job.Title,
+                        company = job.Company
+                    }
+                });
+            }
+            return result;
         }
 
         [HttpDelete("{id}")]

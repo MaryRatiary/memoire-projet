@@ -43,6 +43,18 @@ namespace backend.Models
         [BsonElement("ProfilePicture")]
         public string? ProfilePicture { get; set; }
 
+        [BsonElement("CoverPhotoUrl")]
+        public string? CoverPhotoUrl { get; set; }
+
+        [BsonElement("ProfilePhotoUrl")]
+        public string? ProfilePhotoUrl { get; set; }
+
+        [BsonElement("ProfilePhotoData")]
+        public string? ProfilePhotoData { get; set; } // base64
+
+        [BsonElement("CoverPhotoData")]
+        public string? CoverPhotoData { get; set; } // base64
+
         [BsonElement("CreatedAt")]
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

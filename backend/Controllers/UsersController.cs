@@ -1,5 +1,7 @@
+
 using backend.Models;
 using backend.Services;
+using backend.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 
@@ -65,6 +67,63 @@ namespace backend.Controllers
             if (user is null)
                 return NotFound();
             return user;
+        }
+
+        [Authorize]
+        [HttpPatch("profile/name")]
+        public async Task<IActionResult> UpdateName([FromBody] NameUpdateDto dto)
+        {
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+            var ok = await _userService.UpdateProfileAsync(userId, dto.FirstName, dto.LastName);
+            if (!ok) return NotFound();
+            return NoContent();
+        }
+
+        [Authorize]
+        [HttpPatch("profile/photo")]
+        public async Task<IActionResult> UpdateProfilePhoto([FromForm] PhotoUploadDto dto)
+        {
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+            // Ici, il faudrait gérer l'upload réel du fichier et stocker l'URL
+            var ok = await _userService.UpdateProfilePhotoAsync(userId, dto.PhotoUrl);
+            if (!ok) return NotFound();
+            return NoContent();
+        }
+
+        [Authorize]
+        [HttpPatch("profile/cover")]
+        public async Task<IActionResult> UpdateCoverPhoto([FromForm] PhotoUploadDto dto)
+        {
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+            // Ici, il faudrait gérer l'upload réel du fichier et stocker l'URL
+            var ok = await _userService.UpdateCoverPhotoAsync(userId, dto.PhotoUrl);
+            if (!ok) return NotFound();
+            return NoContent();
+        }
+
+        [Authorize]
+        [HttpPatch("profile/photo-data")]
+        public async Task<IActionResult> UpdateProfilePhotoData([FromBody] PhotoBase64Dto dto)
+        {
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+            var ok = await _userService.UpdateProfilePhotoDataAsync(userId, dto.Base64Data);
+            if (!ok) return NotFound();
+            return NoContent();
+        }
+
+        [Authorize]
+        [HttpPatch("profile/cover-data")]
+        public async Task<IActionResult> UpdateCoverPhotoData([FromBody] PhotoBase64Dto dto)
+        {
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+            var ok = await _userService.UpdateCoverPhotoDataAsync(userId, dto.Base64Data);
+            if (!ok) return NotFound();
+            return NoContent();
         }
     }
 }

@@ -42,5 +42,42 @@ namespace backend.Services
             if (string.IsNullOrEmpty(email)) return null;
             return await GetByEmailAsync(email);
         }
+
+        public async Task<bool> UpdateProfileAsync(string userId, string? firstName, string? lastName)
+        {
+            var update = Builders<User>.Update
+                .Set(u => u.FirstName, firstName)
+                .Set(u => u.LastName, lastName);
+            var result = await _users.UpdateOneAsync(u => u.Id == userId, update);
+            return result.ModifiedCount > 0;
+        }
+
+        public async Task<bool> UpdateProfilePhotoAsync(string userId, string photoUrl)
+        {
+            var update = Builders<User>.Update.Set(u => u.ProfilePhotoUrl, photoUrl);
+            var result = await _users.UpdateOneAsync(u => u.Id == userId, update);
+            return result.ModifiedCount > 0;
+        }
+
+        public async Task<bool> UpdateCoverPhotoAsync(string userId, string coverUrl)
+        {
+            var update = Builders<User>.Update.Set(u => u.CoverPhotoUrl, coverUrl);
+            var result = await _users.UpdateOneAsync(u => u.Id == userId, update);
+            return result.ModifiedCount > 0;
+        }
+
+        public async Task<bool> UpdateProfilePhotoDataAsync(string userId, string base64Data)
+        {
+            var update = Builders<User>.Update.Set(u => u.ProfilePhotoData, base64Data);
+            var result = await _users.UpdateOneAsync(u => u.Id == userId, update);
+            return result.ModifiedCount > 0;
+        }
+
+        public async Task<bool> UpdateCoverPhotoDataAsync(string userId, string base64Data)
+        {
+            var update = Builders<User>.Update.Set(u => u.CoverPhotoData, base64Data);
+            var result = await _users.UpdateOneAsync(u => u.Id == userId, update);
+            return result.ModifiedCount > 0;
+        }
     }
 }
