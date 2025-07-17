@@ -32,15 +32,12 @@ namespace backend.Controllers
                 var savedJobs = await _savedJobService.GetByUserIdAsync(userId);
                 var allJobs = await _jobOfferService.GetAsync();
                 
-                var result = savedJobs.Select(saved => {
-                    var job = allJobs.FirstOrDefault(j => j.Id == saved.JobOfferId);
-                    return new {
-                        jobId = saved.JobOfferId,
-                        savedAt = saved.SavedAt,
-                        notes = saved.Notes,
-                        status = "saved",
-                        job = job
-                    };
+                var result = savedJobs.Select(saved => new {
+                    jobId = saved.JobOfferId,
+                    savedAt = saved.SavedAt,
+                    notes = saved.Notes,
+                    status = "saved",
+                    job = allJobs.FirstOrDefault(j => j.Id == saved.JobOfferId)
                 }).Where(x => x.job != null).ToList();
                 
                 return Ok(result);
@@ -52,26 +49,45 @@ namespace backend.Controllers
         }
 
         [HttpPost("{jobId}/save")]
-        public async Task<IActionResult> SaveJob(string jobId, [FromBody] object body = null)
+        public async Task<IActionResult> SaveJob(string jobId, [FromBody] object? body = null)
         {
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
             var already = await _savedJobService.GetByUserAndJobAsync(userId, jobId);
             if (already != null) return BadRequest("Déjà sauvegardé");
-            string notes = null;
+
+            string? notes = null;
             if (body != null)
             {
                 try
                 {
-                    var dict = body as IDictionary<string, object>;
-                    if (dict != null && dict.ContainsKey("notes") && dict["notes"] != null)
-                        notes = dict["notes"].ToString();
-                    else if (body.GetType().GetProperty("notes") != null)
-                        notes = body.GetType().GetProperty("notes")?.GetValue(body)?.ToString();
+                    if (body is IDictionary<string, object> dict && dict.ContainsKey("notes"))
+                    {
+                        notes = dict["notes"]?.ToString();
+                    }
+                    else
+                    {
+                        var notesProperty = body.GetType().GetProperty("notes");
+                        if (notesProperty != null)
+                        {
+                            notes = notesProperty.GetValue(body)?.ToString();
+                        }
+                    }
                 }
-                catch { /* ignore parsing errors, notes stays null */ }
+                catch 
+                { 
+                    // Ignore parsing errors, notes stays null
+                }
             }
-            var savedJob = new SavedJob { UserId = userId, JobOfferId = jobId, Notes = notes };
+
+            var savedJob = new SavedJob 
+            { 
+                UserId = userId, 
+                JobOfferId = jobId, 
+                Notes = notes 
+            };
+            
             await _savedJobService.CreateAsync(savedJob);
             return Ok();
         }
@@ -81,6 +97,7 @@ namespace backend.Controllers
         {
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
+            
             await _savedJobService.RemoveAsync(userId, jobId);
             return NoContent();
         }

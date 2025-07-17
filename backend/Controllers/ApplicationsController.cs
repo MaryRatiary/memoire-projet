@@ -1,6 +1,7 @@
 using backend.Models;
 using backend.Services;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace backend.Controllers
 {
@@ -10,10 +11,12 @@ namespace backend.Controllers
     public class ApplicationsController : ControllerBase
     {
         private readonly ApplicationService _applicationService;
+        private readonly ILogger<ApplicationsController> _logger;
 
-        public ApplicationsController(ApplicationService applicationService)
+        public ApplicationsController(ApplicationService applicationService, ILogger<ApplicationsController> logger)
         {
             _applicationService = applicationService;
+            _logger = logger;
         }
 
         [HttpGet]
@@ -40,24 +43,28 @@ namespace backend.Controllers
         [HttpPost]
         public async Task<IActionResult> Post([FromBody] dynamic body)
         {
-            // Permet de postuler rapidement avec juste un jobOfferId
-            if (body != null && body.jobOfferId != null)
+            if (body?.jobOfferId == null)
             {
-                var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(userId))
-                    return Unauthorized();
-                var newApplication = new Application
-                {
-                    UserId = userId,
-                    JobOfferId = (string)body.jobOfferId,
-                    Status = "pending",
-                    AppliedAt = DateTime.UtcNow
-                };
-                await _applicationService.CreateAsync(newApplication);
-                return CreatedAtAction(nameof(Get), new { id = newApplication.Id }, newApplication);
+                return BadRequest("jobOfferId is required");
             }
-            // ...fallback: ancienne logique si besoin...
-            return BadRequest("Invalid request body");
+
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized(new { error = "User not authenticated" });
+            }
+
+            var newApplication = new Application
+            {
+                Id = MongoDB.Bson.ObjectId.GenerateNewId().ToString(),
+                UserId = userId,
+                JobOfferId = (string)body.jobOfferId,
+                Status = "pending",
+                AppliedAt = DateTime.UtcNow
+            };
+
+            await _applicationService.CreateAsync(newApplication);
+            return CreatedAtAction(nameof(Get), new { id = newApplication.Id }, newApplication);
         }
 
         [HttpPut("{id}")]
@@ -65,33 +72,43 @@ namespace backend.Controllers
         {
             var application = await _applicationService.GetAsync(id);
             if (application is null)
-                return NotFound();
+            {
+                return NotFound(new { error = "Application not found" });
+            }
+
             updatedApplication.Id = application.Id;
             await _applicationService.UpdateAsync(id, updatedApplication);
             return NoContent();
         }
 
-        // Mettre à jour le statut d'une candidature
         [HttpPut("{applicationId}/status")]
         public async Task<IActionResult> UpdateStatus(string applicationId, [FromBody] dynamic body)
         {
+            if (body?.status == null)
+            {
+                return BadRequest(new { error = "Status is required" });
+            }
+
             var application = await _applicationService.GetAsync(applicationId);
             if (application is null)
-                return NotFound();
-            if (body == null || body.status == null)
-                return BadRequest("Missing status");
+            {
+                return NotFound(new { error = "Application not found" });
+            }
+
             application.Status = (string)body.status;
             await _applicationService.UpdateAsync(applicationId, application);
             return Ok(application);
         }
 
-        // Récupérer les candidatures de l'utilisateur connecté (pour /applications/status)
         [HttpGet("status")]
         public async Task<ActionResult<List<Application>>> GetMyStatus()
         {
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId))
-                return Unauthorized();
+            {
+                return Unauthorized(new { error = "User not authenticated" });
+            }
+
             var applications = await _applicationService.GetByUserIdAsync(userId);
             return applications;
         }
@@ -109,7 +126,7 @@ namespace backend.Controllers
         [HttpGet("me")]
         public async Task<ActionResult<List<Application>>> GetMyApplications()
         {
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId))
                 return Unauthorized();
             var applications = await _applicationService.GetByUserIdAsync(userId);

@@ -1,25 +1,52 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
+using System.ComponentModel.DataAnnotations;
 
 namespace backend.Models
 {
+    [BsonIgnoreExtraElements]
     public class User
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
-        public string FirstName { get; set; }
-        public string LastName { get; set; }
-        public string Email { get; set; }
-        public string PasswordHash { get; set; }
-        public string Role { get; set; } // candidate, recruiter, admin
-        public string? Phone { get; set; }
+        public required string Id { get; set; }
+
+        [Required]
+        [BsonElement("FirstName")]
+        public required string FirstName { get; set; }
+
+        [Required]
+        [BsonElement("LastName")]
+        public required string LastName { get; set; }
+
+        [Required]
+        [BsonElement("Email")]
+        public required string Email { get; set; }
+
+        [Required]
+        [BsonElement("PasswordHash")]
+        public required string PasswordHash { get; set; }
+
+        [Required]
+        [BsonElement("Role")]
+        public required string Role { get; set; }
+
+        [BsonElement("Phone")]  // Changé de "PhoneNumber" à "Phone" pour correspondre à MongoDB
+        public string? PhoneNumber { get; set; }
+
+        [BsonElement("Address")]
         public string? Address { get; set; }
-        public string? Education { get; set; }
-        public string? Experience { get; set; }
-        public string? Skills { get; set; }
-        public string? Languages { get; set; }
-        public string? Linkedin { get; set; }
-        public string? Portfolio { get; set; }
+
+        [BsonElement("CV")]
+        public string? CV { get; set; }
+
+        [BsonElement("ProfilePicture")]
+        public string? ProfilePicture { get; set; }
+
+        [BsonElement("CreatedAt")]
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        [BsonElement("LastLogin")]
+        public DateTime? LastLogin { get; set; }
     }
 }

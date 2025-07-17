@@ -1,8 +1,12 @@
-namespace backend.DTOs
+using System.ComponentModel.DataAnnotations;
+
+namespace backend.DTOs;
+
+public class UserLoginDto
 {
-    public class UserLoginDto
-    {
-        public string Email { get; set; }
-        public string Password { get; set; }
-    }
+    [Required]
+    public required string Email { get; set; }
+
+    [Required]
+    public required string Password { get; set; }
 }

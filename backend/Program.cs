@@ -1,8 +1,27 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using MongoDB.Bson.Serialization;
+using MongoDB.Bson.Serialization.Conventions;
 using System.Text;
+using System.Security.Claims;
+using backend.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Configuration MongoDB
+var conventionPack = new ConventionPack 
+{ 
+    new IgnoreExtraElementsConvention(true),
+    new CamelCaseElementNameConvention()
+};
+ConventionRegistry.Register("CustomConventions", conventionPack, t => true);
+
+// Configuration du mapping pour User
+BsonClassMap.RegisterClassMap<User>(cm => {
+    cm.AutoMap();
+    cm.SetIgnoreExtraElements(true);
+    cm.MapMember(c => c.PhoneNumber).SetElementName("Phone");
+});
 
 // Add services to the container.
 builder.Services.Configure<backend.Settings.MongoDBSettings>(
@@ -19,6 +38,66 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// Configuration JWT
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Secret"] ?? throw new InvalidOperationException("JWT Secret not found"))),
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(5),
+            NameClaimType = "email",
+            RoleClaimType = ClaimTypes.Role,
+            RequireExpirationTime = true
+        };
+        
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                if (string.IsNullOrEmpty(context.Token))
+                {
+                    var accessToken = context.Request.Headers["Authorization"].ToString();
+                    if (!string.IsNullOrEmpty(accessToken) && accessToken.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                    {
+                        context.Token = accessToken.Substring("Bearer ".Length).Trim();
+                    }
+                }
+                return Task.CompletedTask;
+            },
+            OnTokenValidated = context =>
+            {
+                if (context.Principal?.Claims != null)
+                {
+                    var claims = context.Principal.Claims;
+                    if (context.Principal.Identity is ClaimsIdentity identity)
+                    {
+                        var idClaim = claims.FirstOrDefault(c => c.Type == "id");
+                        if (idClaim?.Value != null && !identity.HasClaim(c => c.Type == "id"))
+                        {
+                            identity.AddClaim(new Claim("id", idClaim.Value));
+                        }
+                    }
+                }
+                return Task.CompletedTask;
+            },
+            OnAuthenticationFailed = context =>
+            {
+                if (context.Exception.GetType() == typeof(SecurityTokenExpiredException))
+                {
+                    context.Response.Headers.Add("Token-Expired", "true");
+                }
+                return Task.CompletedTask;
+            }
+        };
+    });
+
+builder.Services.AddAuthorization();
+
 // Autoriser le CORS pour le frontend
 builder.Services.AddCors(options =>
 {
@@ -27,27 +106,9 @@ builder.Services.AddCors(options =>
         {
             policy.WithOrigins("http://localhost:5173") // Port Vite par défaut
                   .AllowAnyHeader()
-                  .AllowAnyMethod();
+                  .AllowAnyMethod()
+                  .AllowCredentials();
         });
-});
-
-// JWT Authentication
-var jwtSecret = builder.Configuration["Jwt:Secret"] ?? "dev_secret";
-builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(options =>
-{
-    options.TokenValidationParameters = new TokenValidationParameters
-    {
-        ValidateIssuer = false,
-        ValidateAudience = false,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret))
-    };
 });
 
 var app = builder.Build();
@@ -60,8 +121,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowFrontend");
-app.UseAuthentication();
-app.UseAuthorization();
+
+app.UseAuthentication(); // Ajout de l'authentification
+app.UseAuthorization();  // Ajout de l'autorisation
 
 app.MapControllers();
 

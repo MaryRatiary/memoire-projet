@@ -1,5 +1,6 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
+using System.ComponentModel.DataAnnotations;
 
 namespace backend.Models
 {
@@ -7,14 +8,37 @@ namespace backend.Models
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
-        public string ApplicationId { get; set; }
-        public string JobOfferId { get; set; }
-        public string RecruiterId { get; set; }
-        public DateTime Date { get; set; }
-        public string Type { get; set; } // video, in-person
-        public int Duration { get; set; }
+        public required string Id { get; set; }
+
+        [Required]
+        [BsonElement("ApplicationId")]
+        public required string ApplicationId { get; set; }
+
+        [Required]
+        [BsonElement("JobOfferId")]
+        public required string JobOfferId { get; set; }
+
+        [Required]
+        [BsonElement("RecruiterId")]
+        public required string RecruiterId { get; set; }
+
+        [BsonElement("ScheduledDate")]
+        public DateTime ScheduledDate { get; set; }
+
+        [Required]
+        [BsonElement("Type")]
+        public required string Type { get; set; }
+
+        [BsonElement("Status")]
+        public string? Status { get; set; }
+
+        [BsonElement("Notes")]
+        public string? Notes { get; set; }
+
+        [BsonElement("Location")]
         public string? Location { get; set; }
-        public string? MeetingLink { get; set; }
+
+        [BsonElement("Link")]
+        public string? Link { get; set; }
     }
 }
