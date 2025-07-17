@@ -27,6 +27,7 @@ BsonClassMap.RegisterClassMap<User>(cm => {
 builder.Services.Configure<backend.Settings.MongoDBSettings>(
     builder.Configuration.GetSection("MongoDBSettings"));
 builder.Services.AddSingleton<backend.Services.JobOfferService>();
+builder.Services.AddSingleton<backend.Services.IMongoDBService, backend.Services.MongoDBService>();
 builder.Services.AddSingleton<backend.Services.UserService>();
 builder.Services.AddSingleton<backend.Services.ApplicationService>();
 builder.Services.AddSingleton<backend.Services.CommentService>();
