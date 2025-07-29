@@ -1,9 +1,9 @@
-
 using backend.Models;
 using backend.Services;
 using backend.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using MongoDB.Driver;
 
 namespace backend.Controllers
 {
@@ -61,8 +61,21 @@ namespace backend.Controllers
 
         [Authorize]
         [HttpGet("profile")]
-        public async Task<ActionResult<User>> GetProfile()
+        public async Task<ActionResult<User>> GetProfile([FromServices] AuthService authService)
         {
+            // Récupérer le token du cookie
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+
+            // Vérifier la session en base
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+            {
+                return Unauthorized(new { message = "Session expirée ou invalide" });
+            }
+
             var user = await _userService.GetProfileAsync(User);
             if (user is null)
                 return NotFound();
@@ -71,8 +84,15 @@ namespace backend.Controllers
 
         [Authorize]
         [HttpPatch("profile/name")]
-        public async Task<IActionResult> UpdateName([FromBody] NameUpdateDto dto)
+        public async Task<IActionResult> UpdateName([FromBody] NameUpdateDto dto, [FromServices] AuthService authService)
         {
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                return Unauthorized(new { message = "Session expirée ou invalide" });
             var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
             var ok = await _userService.UpdateProfileAsync(userId, dto.FirstName, dto.LastName);
@@ -82,8 +102,15 @@ namespace backend.Controllers
 
         [Authorize]
         [HttpPatch("profile/photo")]
-        public async Task<IActionResult> UpdateProfilePhoto([FromForm] PhotoUploadDto dto)
+        public async Task<IActionResult> UpdateProfilePhoto([FromForm] PhotoUploadDto dto, [FromServices] AuthService authService)
         {
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                return Unauthorized(new { message = "Session expirée ou invalide" });
             var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
             // Ici, il faudrait gérer l'upload réel du fichier et stocker l'URL
@@ -94,8 +121,15 @@ namespace backend.Controllers
 
         [Authorize]
         [HttpPatch("profile/cover")]
-        public async Task<IActionResult> UpdateCoverPhoto([FromForm] PhotoUploadDto dto)
+        public async Task<IActionResult> UpdateCoverPhoto([FromForm] PhotoUploadDto dto, [FromServices] AuthService authService)
         {
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                return Unauthorized(new { message = "Session expirée ou invalide" });
             var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
             // Ici, il faudrait gérer l'upload réel du fichier et stocker l'URL
@@ -106,8 +140,15 @@ namespace backend.Controllers
 
         [Authorize]
         [HttpPatch("profile/photo-data")]
-        public async Task<IActionResult> UpdateProfilePhotoData([FromBody] PhotoBase64Dto dto)
+        public async Task<IActionResult> UpdateProfilePhotoData([FromBody] PhotoBase64Dto dto, [FromServices] AuthService authService)
         {
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                return Unauthorized(new { message = "Session expirée ou invalide" });
             var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
             var ok = await _userService.UpdateProfilePhotoDataAsync(userId, dto.Base64Data);
@@ -117,8 +158,15 @@ namespace backend.Controllers
 
         [Authorize]
         [HttpPatch("profile/cover-data")]
-        public async Task<IActionResult> UpdateCoverPhotoData([FromBody] PhotoBase64Dto dto)
+        public async Task<IActionResult> UpdateCoverPhotoData([FromBody] PhotoBase64Dto dto, [FromServices] AuthService authService)
         {
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                return Unauthorized(new { message = "Session expirée ou invalide" });
             var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
             var ok = await _userService.UpdateCoverPhotoDataAsync(userId, dto.Base64Data);

@@ -2,6 +2,7 @@ using backend.Models;
 using backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MongoDB.Driver;
 using System.Security.Claims;
 
 namespace backend.Controllers
@@ -21,6 +22,14 @@ namespace backend.Controllers
         [HttpGet]
         public async Task<ActionResult<List<Notification>>> GetUserNotifications()
         {
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+            var authService = HttpContext.RequestServices.GetService(typeof(AuthService)) as AuthService;
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                return Unauthorized(new { message = "Session expirée ou invalide" });
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
             var notifications = await _notificationService.GetByUserIdAsync(userId);
@@ -30,6 +39,14 @@ namespace backend.Controllers
         [HttpGet("unread-count")]
         public async Task<ActionResult<int>> GetUnreadCount()
         {
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+            var authService = HttpContext.RequestServices.GetService(typeof(AuthService)) as AuthService;
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                return Unauthorized(new { message = "Session expirée ou invalide" });
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
             var count = await _notificationService.GetUnreadCountAsync(userId);
@@ -39,6 +56,16 @@ namespace backend.Controllers
         [HttpPut("{id}/read")]
         public async Task<IActionResult> MarkAsRead(string id)
         {
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+            var authService = HttpContext.RequestServices.GetService(typeof(AuthService)) as AuthService;
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                return Unauthorized(new { message = "Session expirée ou invalide" });
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
             await _notificationService.MarkAsReadAsync(id);
             return NoContent();
         }
@@ -46,6 +73,14 @@ namespace backend.Controllers
         [HttpPut("read-all")]
         public async Task<IActionResult> MarkAllAsRead()
         {
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+            var authService = HttpContext.RequestServices.GetService(typeof(AuthService)) as AuthService;
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                return Unauthorized(new { message = "Session expirée ou invalide" });
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
             await _notificationService.MarkAllAsReadAsync(userId);

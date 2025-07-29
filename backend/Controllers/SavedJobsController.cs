@@ -2,6 +2,7 @@ using backend.Models;
 using backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MongoDB.Driver;
 using System.Security.Claims;
 
 namespace backend.Controllers
@@ -26,12 +27,18 @@ namespace backend.Controllers
         {
             try
             {
+                var token = Request.Cookies["auth_token"];
+                if (string.IsNullOrEmpty(token)) return Unauthorized();
+                var authService = HttpContext.RequestServices.GetService(typeof(AuthService)) as AuthService;
+                var session = await authService._activeSessions.Find(
+                    Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+                ).FirstOrDefaultAsync();
+                if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                    return Unauthorized(new { message = "Session expirée ou invalide" });
                 var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 if (string.IsNullOrEmpty(userId)) return Unauthorized();
-                
                 var savedJobs = await _savedJobService.GetByUserIdAsync(userId);
                 var allJobs = await _jobOfferService.GetAsync();
-                
                 var result = savedJobs.Select(saved => new {
                     jobId = saved.JobOfferId,
                     savedAt = saved.SavedAt,
@@ -39,7 +46,6 @@ namespace backend.Controllers
                     status = "saved",
                     job = allJobs.FirstOrDefault(j => j.Id == saved.JobOfferId)
                 }).Where(x => x.job != null).ToList();
-                
                 return Ok(result);
             }
             catch (Exception ex)
@@ -66,28 +72,22 @@ namespace backend.Controllers
                     {
                         notes = dict["notes"]?.ToString();
                     }
-                    else
-                    {
-                        var notesProperty = body.GetType().GetProperty("notes");
-                        if (notesProperty != null)
-                        {
-                            notes = notesProperty.GetValue(body)?.ToString();
-                        }
-                    }
                 }
-                catch 
-                { 
-                    // Ignore parsing errors, notes stays null
+                catch (Exception ex)
+                {
+                    return BadRequest($"Erreur lors de l'analyse des notes : {ex.Message}");
                 }
             }
 
-            var savedJob = new SavedJob 
-            { 
-                UserId = userId, 
-                JobOfferId = jobId, 
-                Notes = notes 
+            var savedJob = new SavedJob
+            {
+                Id = Guid.NewGuid().ToString(),
+                UserId = userId,
+                JobOfferId = jobId,
+                SavedAt = DateTime.UtcNow,
+                Notes = notes
             };
-            
+
             await _savedJobService.CreateAsync(savedJob);
             return Ok();
         }

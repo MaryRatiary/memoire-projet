@@ -32,8 +32,10 @@ builder.Services.AddSingleton<backend.Services.UserService>();
 builder.Services.AddSingleton<backend.Services.ApplicationService>();
 builder.Services.AddSingleton<backend.Services.CommentService>();
 builder.Services.AddSingleton<backend.Services.AuthService>();
+builder.Services.AddSingleton<backend.Services.TwoFactorService>();
 builder.Services.AddSingleton<backend.Services.NotificationService>();
 builder.Services.AddSingleton<backend.Services.SavedJobService>();
+builder.Services.AddSingleton<backend.Services.IEmailService, backend.Services.EmailService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -55,17 +57,18 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             RoleClaimType = ClaimTypes.Role,
             RequireExpirationTime = true
         };
-        
+
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
             {
+                // Si pas d'Authorization header, lire le cookie
                 if (string.IsNullOrEmpty(context.Token))
                 {
-                    var accessToken = context.Request.Headers["Authorization"].ToString();
-                    if (!string.IsNullOrEmpty(accessToken) && accessToken.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                    var cookie = context.Request.Cookies["auth_token"];
+                    if (!string.IsNullOrEmpty(cookie))
                     {
-                        context.Token = accessToken.Substring("Bearer ".Length).Trim();
+                        context.Token = cookie;
                     }
                 }
                 return Task.CompletedTask;
@@ -90,7 +93,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             {
                 if (context.Exception.GetType() == typeof(SecurityTokenExpiredException))
                 {
-                    context.Response.Headers.Add("Token-Expired", "true");
+                    context.Response.Headers["Token-Expired"] = "true";
                 }
                 return Task.CompletedTask;
             }

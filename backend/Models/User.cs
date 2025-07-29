@@ -28,6 +28,10 @@ namespace backend.Models
         public required string PasswordHash { get; set; }
 
         [Required]
+        [BsonElement("PasswordSalt")]
+        public required string PasswordSalt { get; set; }
+
+        [Required]
         [BsonElement("Role")]
         public required string Role { get; set; }
 
@@ -60,5 +64,17 @@ namespace backend.Models
 
         [BsonElement("LastLogin")]
         public DateTime? LastLogin { get; set; }
+
+        [BsonElement("TwoFactorEnabled")]
+        public bool TwoFactorEnabled { get; set; }
+
+        [BsonElement("TwoFactorSecret")]
+        public string? TwoFactorSecret { get; set; }
+
+        [BsonElement("TwoFactorCode")]
+        public string? TwoFactorCode { get; set; }
+
+        [BsonElement("TwoFactorCodeExpiration")]
+        public DateTime? TwoFactorCodeExpiration { get; set; }
     }
 }

@@ -48,6 +48,9 @@ public class JobOffer
     [BsonElement("Tags")]
     public List<string> Tags { get; set; } = new();
 
+    [BsonElement("SavedBy")]
+    public List<string> SavedBy { get; set; } = new();
+
     [BsonElement("Applications")]
     public List<Application> Applications { get; set; } = new();
 

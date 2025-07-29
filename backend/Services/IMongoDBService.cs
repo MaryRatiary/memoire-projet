@@ -16,5 +16,6 @@ namespace backend.Services
         Task<List<Application>> GetJobApplicationsAsync(string jobOfferId);
         Task<JobStats> GetJobStatsAsync(string jobOfferId);
         Task IncrementViewsAsync(string jobOfferId);
+        Task<List<JobOffer>> GetSavedJobsForUser(string userId);
     }
 }

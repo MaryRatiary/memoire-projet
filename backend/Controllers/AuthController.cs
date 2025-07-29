@@ -2,22 +2,45 @@ using backend.DTOs;
 using backend.Models;
 using backend.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using MongoDB.Driver;
 
 namespace backend.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class AuthController : ControllerBase
+public class AuthController : ControllerBase
+{
+    // Helper pour placer le token dans un cookie sécurisé
+    private void SetAuthCookie(string token)
     {
+        var isDev = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Development";
+        var options = new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = !isDev, // false en dev, true en prod
+            SameSite = isDev ? SameSiteMode.Lax : SameSiteMode.Strict,
+            Expires = DateTimeOffset.UtcNow.AddDays(7)
+        };
+        Response.Cookies.Append(
+            "auth_token",
+            token,
+            options
+        );
+        _logger.LogInformation($"[COOKIE] auth_token envoyé: {token}");
+    // (ne rien mettre ici, on continue la classe)
+}
         private readonly AuthService _authService;
+        private readonly ILogger<AuthController> _logger;
 
-        public AuthController(AuthService authService)
+        public AuthController(AuthService authService, ILogger<AuthController> logger)
         {
             _authService = authService;
+            _logger = logger;
         }
 
-        [HttpPost("signup")]
-        public async Task<IActionResult> Signup(UserRegisterDto dto)
+        [HttpPost("signup/initiate")]
+        public async Task<IActionResult> InitiateSignup(UserRegisterDto dto)
         {
             try
             {
@@ -34,18 +57,44 @@ namespace backend.Controllers
                 // Normaliser le rôle
                 dto.Role = dto.Role.ToLower();
 
-                var user = await _authService.RegisterAsync(dto);
-                
-                // Générer un token pour l'utilisateur nouvellement inscrit
-                var token = _authService.GenerateJwtToken(user);
+                var (email, _) = await _authService.InitiateRegistrationAsync(dto);
                 
                 return Ok(new { 
-                    id = user.Id,
-                    firstName = user.FirstName,
-                    lastName = user.LastName,
-                    email = user.Email,
-                    role = user.Role,
-                    token = token
+                    message = "Code de vérification envoyé",
+                    email = email
+                });
+            }
+            catch (Exception ex)
+            {
+                if (ex.Message.Contains("déjà utilisé"))
+                {
+                    return Conflict(new { message = "Cette adresse email est déjà utilisée" });
+                }
+                return BadRequest(new { message = "Erreur lors de l'inscription: " + ex.Message });
+            }
+        }
+
+        [HttpPost("signup/complete")]
+        public async Task<IActionResult> CompleteSignup([FromBody] RegisterVerificationDto dto)
+        {
+            try
+            {
+                var user = await _authService.CompleteRegistrationAsync(dto);
+                var token = _authService.GenerateJwtToken(user);
+                SetAuthCookie(token);
+                // Enregistrer la session en base
+                var session = new ActiveSession
+                {
+                    UserId = user.Id,
+                    Token = token,
+                    CreatedAt = DateTime.UtcNow,
+                    ExpiresAt = DateTime.UtcNow.AddDays(7)
+                };
+                await _authService._activeSessions.InsertOneAsync(session);
+                return Ok(new { 
+                    message = "Inscription terminée avec succès",
+                    token = token,
+                    user = user.ToDto()
                 });
             }
             catch (Exception ex)
@@ -61,27 +110,93 @@ namespace backend.Controllers
         [HttpPost("signin")]
         public async Task<IActionResult> Signin(UserLoginDto dto)
         {
-            try 
+            try
             {
-                var user = await _authService.AuthenticateAsync(dto);
+                var (user, requiresTwoFactor) = await _authService.AuthenticateAsync(dto);
                 if (user == null)
                     return Unauthorized(new { message = "Email ou mot de passe incorrect" });
-                
-                var token = _authService.GenerateJwtToken(user);
-                return Ok(new
+
+                if (requiresTwoFactor)
                 {
-                    id = user.Id,
-                    firstName = user.FirstName,
-                    lastName = user.LastName,
-                    email = user.Email,
-                    role = user.Role,
-                    token
+                    return Ok(new { requiresTwoFactor = true, email = user.Email });
+                }
+
+                var token = _authService.GenerateJwtToken(user);
+                SetAuthCookie(token);
+                // Enregistrer la session en base
+                var session = new ActiveSession
+                {
+                    UserId = user.Id,
+                    Token = token,
+                    CreatedAt = DateTime.UtcNow,
+                    ExpiresAt = DateTime.UtcNow.AddDays(7)
+                };
+                await _authService._activeSessions.InsertOneAsync(session);
+                return Ok(new AuthResult { Token = token, User = user.ToDto() });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Erreur lors de la connexion");
+                return StatusCode(500, new { message = "Une erreur est survenue lors de la connexion" });
+            }
+        }
+
+        [HttpPost("verify-2fa")]
+        public async Task<IActionResult> VerifyTwoFactor([FromBody] TwoFactorVerificationDto dto)
+        {
+            try
+            {
+                if (!ModelState.IsValid)
+                {
+                    return BadRequest(new { message = "Email et code requis" });
+                }
+
+                var user = await _authService.GetByEmailAsync(dto.Email);
+                if (user == null)
+                    return BadRequest(new { message = "Utilisateur non trouvé" });
+
+                var isValid = await _authService.VerifyTwoFactorCodeAsync(dto.Email, dto.Code);
+                if (!isValid)
+                    return BadRequest(new { message = "Code invalide ou expiré" });
+
+                var token = _authService.GenerateJwtToken(user);
+                SetAuthCookie(token);
+                _logger.LogInformation($"[COOKIE] auth_token envoyé après 2FA: {token}");
+                // Enregistrer la session en base
+                var session = new ActiveSession
+                {
+                    UserId = user.Id,
+                    Token = token,
+                    CreatedAt = DateTime.UtcNow,
+                    ExpiresAt = DateTime.UtcNow.AddDays(7)
+                };
+                await _authService._activeSessions.InsertOneAsync(session);
+                // Log la réception du cookie dans la requête suivante
+                var receivedToken = Request.Cookies["auth_token"];
+                _logger.LogInformation($"[COOKIE] auth_token reçu dans la requête: {receivedToken}");
+                return Ok(new {
+                    token = token,
+                    user = user.ToDto(),
+                    message = "Authentification réussie"
                 });
             }
             catch (Exception ex)
             {
-                return BadRequest(new { message = ex.Message });
+                _logger.LogError(ex, "Erreur lors de la vérification 2FA");
+                return StatusCode(500, new { message = "Une erreur est survenue lors de la vérification" });
             }
+        }
+
+        [HttpPost("logout")]
+        public async Task<IActionResult> Logout()
+        {
+            var token = Request.Cookies["auth_token"];
+            if (!string.IsNullOrEmpty(token))
+            {
+                await _authService._activeSessions.DeleteOneAsync(x => x.Token == token);
+            }
+            Response.Cookies.Delete("auth_token");
+            return Ok(new { message = "Déconnecté" });
         }
     }
 }

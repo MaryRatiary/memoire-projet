@@ -44,5 +44,12 @@ namespace backend.Services
             var update = Builders<JobOffer>.Update.Inc(x => x.Views, 1);
             await _jobOffersCollection.UpdateOneAsync(x => x.Id == jobOfferId, update);
         }
+
+        public async Task<List<JobOffer>> GetSavedJobsForUser(string userId)
+        {
+            // Find all job offers that have been saved by the user
+            var filter = Builders<JobOffer>.Filter.ElemMatch(x => x.SavedBy, userId);
+            return await _jobOffersCollection.Find(filter).ToListAsync();
+        }
     }
 }

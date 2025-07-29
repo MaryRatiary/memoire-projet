@@ -86,13 +86,31 @@ namespace backend.Controllers
             return Ok(jobOffer);
         }
 
-        [Authorize(Roles = "recruiter")]
         [HttpGet("ministries")]
         public async Task<IActionResult> GetMinistries()
         {
             var jobOffers = await _context.GetAsync();
             var ministries = jobOffers.Select(j => j.Ministry).Distinct().Where(m => !string.IsNullOrEmpty(m)).ToList();
             return Ok(ministries);
+        }
+
+        [HttpGet("saved")]
+        [Authorize]
+        public async Task<IActionResult> GetSavedJobs([FromServices] AuthService authService)
+        {
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                return Unauthorized(new { message = "Session expirée ou invalide" });
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
+
+            var savedJobs = await _context.GetSavedJobsForUser(userId);
+            return Ok(savedJobs);
         }
 
         [HttpGet("locations")]
@@ -176,8 +194,15 @@ namespace backend.Controllers
 
         [Authorize]
         [HttpPost("{id:length(24)}/apply")]
-        public async Task<IActionResult> ApplyToJob(string id, [FromBody] Application application)
+        public async Task<IActionResult> ApplyToJob(string id, [FromBody] Application application, [FromServices] AuthService authService)
         {
+            var token = Request.Cookies["auth_token"];
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
+            var session = await authService._activeSessions.Find(
+                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
+            ).FirstOrDefaultAsync();
+            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
+                return Unauthorized(new { message = "Session expirée ou invalide" });
             var jobOffer = await _context.GetAsync(id);
             if (jobOffer == null)
                 return NotFound();

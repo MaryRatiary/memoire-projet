@@ -36,5 +36,14 @@ namespace backend.Services
 
         public async Task RemoveAsync(string id) =>
             await _applications.DeleteOneAsync(x => x.Id == id);
+
+        public async Task UpdateStatusAsync(string id, string status)
+        {
+            var update = Builders<Application>.Update
+                .Set(a => a.Status, status)
+                .Set(a => a.UpdatedAt, DateTime.UtcNow);
+            
+            await _applications.UpdateOneAsync(x => x.Id == id, update);
+        }
     }
 }
