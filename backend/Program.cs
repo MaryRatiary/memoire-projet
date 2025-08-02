@@ -4,6 +4,7 @@ using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Conventions;
 using System.Text;
 using System.Security.Claims;
+using Microsoft.Extensions.FileProviders;
 using backend.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,7 +21,7 @@ ConventionRegistry.Register("CustomConventions", conventionPack, t => true);
 BsonClassMap.RegisterClassMap<User>(cm => {
     cm.AutoMap();
     cm.SetIgnoreExtraElements(true);
-    cm.MapMember(c => c.PhoneNumber).SetElementName("Phone");
+    cm.MapMember(c => c.Phone).SetElementName("phone");
 });
 
 // Add services to the container.
@@ -123,6 +124,14 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+// Configurer les fichiers statiques
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(
+        Path.Combine(Directory.GetCurrentDirectory(), "wwwroot")),
+    RequestPath = ""
+});
 
 app.UseCors("AllowFrontend");
 

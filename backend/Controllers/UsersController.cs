@@ -4,6 +4,8 @@ using backend.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using MongoDB.Driver;
+using System.Security.Claims;
+using System.Text.Json;
 
 namespace backend.Controllers
 {
@@ -12,10 +14,12 @@ namespace backend.Controllers
     public class UsersController : ControllerBase
     {
         private readonly UserService _userService;
+        private readonly IWebHostEnvironment _webHostEnvironment;
 
-        public UsersController(UserService userService)
+        public UsersController(UserService userService, IWebHostEnvironment environment)
         {
             _userService = userService;
+            _webHostEnvironment = environment;
         }
 
         [HttpGet]
@@ -83,95 +87,206 @@ namespace backend.Controllers
         }
 
         [Authorize]
-        [HttpPatch("profile/name")]
-        public async Task<IActionResult> UpdateName([FromBody] NameUpdateDto dto, [FromServices] AuthService authService)
+        [HttpPut("profile")]
+        public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileDto profileDto)
         {
-            var token = Request.Cookies["auth_token"];
-            if (string.IsNullOrEmpty(token)) return Unauthorized();
-            var session = await authService._activeSessions.Find(
-                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
-            ).FirstOrDefaultAsync();
-            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
-                return Unauthorized(new { message = "Session expirée ou invalide" });
+            Console.WriteLine($"[DEBUG] Début de UpdateProfile - Données reçues: {System.Text.Json.JsonSerializer.Serialize(profileDto)}");
+
+            // Get user ID from JWT claims
             var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userId)) return Unauthorized();
-            var ok = await _userService.UpdateProfileAsync(userId, dto.FirstName, dto.LastName);
-            if (!ok) return NotFound();
-            return NoContent();
+            Console.WriteLine($"[DEBUG] UserId extrait du token: {userId}");
+            
+            if (string.IsNullOrEmpty(userId))
+            {
+                Console.WriteLine("[ERROR] UserId non trouvé dans le token");
+                return Unauthorized(new { message = "Utilisateur non authentifié" });
+            }
+
+            var currentUser = await _userService.GetAsync(userId);
+            Console.WriteLine($"[DEBUG] Utilisateur trouvé dans la BD: {currentUser != null}");
+            
+            if (currentUser == null)
+            {
+                Console.WriteLine($"[ERROR] Utilisateur {userId} non trouvé dans la base");
+                return NotFound(new { message = "Utilisateur non trouvé" });
+            }
+
+            Console.WriteLine($"[DEBUG] Données actuelles de l'utilisateur: {System.Text.Json.JsonSerializer.Serialize(currentUser)}");
+            
+            var beforeUpdate = JsonSerializer.Serialize(currentUser);
+
+            // Update all fields, including empty strings, but preserve fields that are explicitly null in the DTO
+            if (profileDto.FirstName != null) currentUser.FirstName = profileDto.FirstName;
+            if (profileDto.LastName != null) currentUser.LastName = profileDto.LastName;
+            if (profileDto.Email != null) currentUser.Email = profileDto.Email;
+            if (profileDto.Role != null) currentUser.Role = profileDto.Role;
+            if (profileDto.Phone != null) currentUser.Phone = profileDto.Phone;
+            if (profileDto.Address != null) currentUser.Address = profileDto.Address;
+            if (profileDto.Education != null) currentUser.Education = profileDto.Education;
+            if (profileDto.Experience != null) currentUser.Experience = profileDto.Experience;
+            if (profileDto.Skills != null) currentUser.Skills = profileDto.Skills;
+            if (profileDto.Languages != null) currentUser.Languages = profileDto.Languages;
+            if (profileDto.LinkedIn != null) currentUser.LinkedIn = profileDto.LinkedIn;
+            if (profileDto.Portfolio != null) currentUser.Portfolio = profileDto.Portfolio;
+            if (profileDto.Bio != null) currentUser.Bio = profileDto.Bio;
+
+            // Log changes for debugging
+            Console.WriteLine("[DEBUG] État avant la mise à jour:");
+            Console.WriteLine(beforeUpdate);
+            Console.WriteLine("[DEBUG] État après la mise à jour:");
+            Console.WriteLine(JsonSerializer.Serialize(currentUser));
+            
+            Console.WriteLine("[DEBUG] Début de la mise à jour des champs photo");
+            
+            // Mise à jour des photos même si null (pour permettre la suppression)
+            currentUser.ProfilePhotoUrl = profileDto.ProfilePhotoUrl;
+            currentUser.ProfilePhotoData = profileDto.ProfilePhotoData;
+            currentUser.CoverPhotoUrl = profileDto.CoverPhotoUrl;
+            currentUser.CoverPhotoData = profileDto.CoverPhotoData;
+            
+            Console.WriteLine("[DEBUG] Champs photos mis à jour");
+            Console.WriteLine($"[DEBUG] ProfilePhotoUrl: {currentUser.ProfilePhotoUrl ?? "null"}");
+            Console.WriteLine($"[DEBUG] CoverPhotoUrl: {currentUser.CoverPhotoUrl ?? "null"}");
+            
+            Console.WriteLine("[DEBUG] Tentative de sauvegarde dans la base de données");
+            try
+            {
+                await _userService.UpdateAsync(userId, currentUser);
+                Console.WriteLine("[DEBUG] Sauvegarde réussie");
+                Console.WriteLine($"[DEBUG] Données finales de l'utilisateur: {System.Text.Json.JsonSerializer.Serialize(currentUser)}");
+                return Ok(currentUser);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ERROR] Erreur lors de la sauvegarde: {ex.Message}");
+                Console.WriteLine($"[ERROR] StackTrace: {ex.StackTrace}");
+                return StatusCode(500, new { message = "Erreur lors de la mise à jour du profil", error = ex.Message });
+            }
         }
 
         [Authorize]
         [HttpPatch("profile/photo")]
-        public async Task<IActionResult> UpdateProfilePhoto([FromForm] PhotoUploadDto dto, [FromServices] AuthService authService)
+        public async Task<IActionResult> UpdateProfilePhoto([FromBody] PhotoBase64Dto dto)
         {
-            var token = Request.Cookies["auth_token"];
-            if (string.IsNullOrEmpty(token)) return Unauthorized();
-            var session = await authService._activeSessions.Find(
-                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
-            ).FirstOrDefaultAsync();
-            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
-                return Unauthorized(new { message = "Session expirée ou invalide" });
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userId)) return Unauthorized();
-            // Ici, il faudrait gérer l'upload réel du fichier et stocker l'URL
-            var ok = await _userService.UpdateProfilePhotoAsync(userId, dto.PhotoUrl);
-            if (!ok) return NotFound();
-            return NoContent();
-        }
+            try
+            {
+                var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(userId))
+                {
+                    return Unauthorized(new { message = "Utilisateur non authentifié" });
+                }
 
-        [Authorize]
-        [HttpPatch("profile/cover")]
-        public async Task<IActionResult> UpdateCoverPhoto([FromForm] PhotoUploadDto dto, [FromServices] AuthService authService)
-        {
-            var token = Request.Cookies["auth_token"];
-            if (string.IsNullOrEmpty(token)) return Unauthorized();
-            var session = await authService._activeSessions.Find(
-                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
-            ).FirstOrDefaultAsync();
-            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
-                return Unauthorized(new { message = "Session expirée ou invalide" });
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userId)) return Unauthorized();
-            // Ici, il faudrait gérer l'upload réel du fichier et stocker l'URL
-            var ok = await _userService.UpdateCoverPhotoAsync(userId, dto.PhotoUrl);
-            if (!ok) return NotFound();
-            return NoContent();
+                var user = await _userService.GetAsync(userId);
+                if (user == null)
+                {
+                    return NotFound(new { message = "Utilisateur non trouvé" });
+                }
+
+                // Update user's profile photo
+                user.ProfilePhotoUrl = dto.Base64Data;
+                await _userService.UpdateAsync(userId, user);
+
+                return Ok(new { message = "Photo de profil mise à jour avec succès" });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error updating profile photo: {ex.Message}");
+                return StatusCode(500, new { message = "Erreur lors de la mise à jour de la photo de profil" });
+            }
         }
 
         [Authorize]
         [HttpPatch("profile/photo-data")]
-        public async Task<IActionResult> UpdateProfilePhotoData([FromBody] PhotoBase64Dto dto, [FromServices] AuthService authService)
+        public async Task<IActionResult> UpdateProfilePhotoData([FromBody] PhotoBase64Dto dto)
         {
-            var token = Request.Cookies["auth_token"];
-            if (string.IsNullOrEmpty(token)) return Unauthorized();
-            var session = await authService._activeSessions.Find(
-                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
-            ).FirstOrDefaultAsync();
-            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
-                return Unauthorized(new { message = "Session expirée ou invalide" });
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userId)) return Unauthorized();
-            var ok = await _userService.UpdateProfilePhotoDataAsync(userId, dto.Base64Data);
-            if (!ok) return NotFound();
-            return NoContent();
+            try
+            {
+                var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(userId))
+                {
+                    return Unauthorized(new { message = "Utilisateur non authentifié" });
+                }
+
+                var user = await _userService.GetAsync(userId);
+                if (user == null)
+                {
+                    return NotFound(new { message = "Utilisateur non trouvé" });
+                }
+
+                // Générer un nom de fichier unique
+                var fileName = $"{Guid.NewGuid()}.jpg";
+                var filePath = Path.Combine(_webHostEnvironment.WebRootPath, "uploads", "profiles", fileName);
+
+                // Créer le dossier s'il n'existe pas
+                var directory = Path.GetDirectoryName(filePath);
+                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
+
+                // Convertir la Base64 en bytes et sauvegarder le fichier
+                var imageBytes = Convert.FromBase64String(dto.Base64Data);
+                await System.IO.File.WriteAllBytesAsync(filePath, imageBytes);
+
+                // Mettre à jour l'URL de la photo dans la base de données
+                var photoUrl = $"/uploads/profiles/{fileName}";
+                user.ProfilePhotoUrl = photoUrl;
+                await _userService.UpdateAsync(userId, user);
+
+                return Ok(new { message = "Photo de profil mise à jour avec succès", photoUrl });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error updating profile photo: {ex.Message}");
+                return StatusCode(500, new { message = "Erreur lors de la mise à jour de la photo de profil" });
+            }
         }
 
         [Authorize]
         [HttpPatch("profile/cover-data")]
-        public async Task<IActionResult> UpdateCoverPhotoData([FromBody] PhotoBase64Dto dto, [FromServices] AuthService authService)
+        public async Task<IActionResult> UpdateCoverPhotoData([FromBody] PhotoBase64Dto dto)
         {
-            var token = Request.Cookies["auth_token"];
-            if (string.IsNullOrEmpty(token)) return Unauthorized();
-            var session = await authService._activeSessions.Find(
-                Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
-            ).FirstOrDefaultAsync();
-            if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
-                return Unauthorized(new { message = "Session expirée ou invalide" });
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userId)) return Unauthorized();
-            var ok = await _userService.UpdateCoverPhotoDataAsync(userId, dto.Base64Data);
-            if (!ok) return NotFound();
-            return NoContent();
+            try
+            {
+                var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(userId))
+                {
+                    return Unauthorized(new { message = "Utilisateur non authentifié" });
+                }
+
+                var user = await _userService.GetAsync(userId);
+                if (user == null)
+                {
+                    return NotFound(new { message = "Utilisateur non trouvé" });
+                }
+
+                // Générer un nom de fichier unique
+                var fileName = $"{Guid.NewGuid()}.jpg";
+                var filePath = Path.Combine(_webHostEnvironment.WebRootPath, "uploads", "covers", fileName);
+
+                // Créer le dossier s'il n'existe pas
+                var directory = Path.GetDirectoryName(filePath);
+                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
+
+                // Convertir la Base64 en bytes et sauvegarder le fichier
+                var imageBytes = Convert.FromBase64String(dto.Base64Data);
+                await System.IO.File.WriteAllBytesAsync(filePath, imageBytes);
+
+                // Mettre à jour l'URL de la photo dans la base de données
+                var photoUrl = $"/uploads/covers/{fileName}";
+                user.CoverPhotoUrl = photoUrl;
+                await _userService.UpdateAsync(userId, user);
+
+                return Ok(new { message = "Photo de couverture mise à jour avec succès", photoUrl });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error updating cover photo: {ex.Message}");
+                return StatusCode(500, new { message = "Erreur lors de la mise à jour de la photo de couverture" });
+            }
         }
     }
 }

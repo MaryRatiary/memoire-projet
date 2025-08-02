@@ -18,7 +18,14 @@ namespace backend.Models
         public required string VerificationCode { get; set; }
         public DateTime CodeExpiration { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-        public string? PhoneNumber { get; set; }
+        public string? Phone { get; set; }
         public string? Address { get; set; }
+        public string? Education { get; set; }
+        public string? Experience { get; set; }
+        public string? Skills { get; set; }
+        public string? Languages { get; set; }
+        public string? LinkedIn { get; set; }
+        public string? Portfolio { get; set; }
+        public string? Bio { get; set; }
     }
 }

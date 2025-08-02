@@ -35,11 +35,32 @@ namespace backend.Models
         [BsonElement("Role")]
         public required string Role { get; set; }
 
-        [BsonElement("Phone")]  // Changé de "PhoneNumber" à "Phone" pour correspondre à MongoDB
-        public string? PhoneNumber { get; set; }
+        [BsonElement("Phone")]
+        public string? Phone { get; set; }
 
         [BsonElement("Address")]
         public string? Address { get; set; }
+
+        [BsonElement("Education")]
+        public string? Education { get; set; }
+
+        [BsonElement("Experience")]
+        public string? Experience { get; set; }
+
+        [BsonElement("Skills")]
+        public string? Skills { get; set; }
+
+        [BsonElement("Languages")]
+        public string? Languages { get; set; }
+
+        [BsonElement("LinkedIn")]
+        public string? LinkedIn { get; set; }
+
+        [BsonElement("Portfolio")]
+        public string? Portfolio { get; set; }
+
+        [BsonElement("Bio")]
+        public string? Bio { get; set; }
 
         [BsonElement("CV")]
         public string? CV { get; set; }

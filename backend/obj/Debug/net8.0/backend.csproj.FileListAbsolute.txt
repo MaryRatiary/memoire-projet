@@ -51,3 +51,4 @@
 /Users/RatiaryMario/memoire/backend/bin/Debug/net8.0/MimeKit.dll
 /Users/RatiaryMario/memoire/backend/bin/Debug/net8.0/System.Security.Cryptography.Pkcs.dll
 /Users/RatiaryMario/memoire/backend/bin/Debug/net8.0/runtimes/win/lib/net8.0/System.Security.Cryptography.Pkcs.dll
+/Users/RatiaryMario/memoire/backend/bin/Debug/net8.0/backend.staticwebassets.runtime.json

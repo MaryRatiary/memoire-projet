@@ -7,8 +7,15 @@ namespace backend.DTOs
         public required string FirstName { get; set; }
         public required string LastName { get; set; }
         public required string Role { get; set; }
-        public string? PhoneNumber { get; set; }
+        public string? Phone { get; set; }
         public string? Address { get; set; }
+        public string? Education { get; set; }
+        public string? Experience { get; set; }
+        public string? Skills { get; set; }
+        public string? Languages { get; set; }
+        public string? LinkedIn { get; set; }
+        public string? Portfolio { get; set; }
+        public string? Bio { get; set; }
         public string? CV { get; set; }
         public string? ProfilePicture { get; set; }
         public string? ProfilePhotoUrl { get; set; }

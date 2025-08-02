@@ -72,8 +72,15 @@ namespace backend.Services
                 PasswordHash = hash,
                 PasswordSalt = salt,
                 Role = dto.Role ?? "candidate",
-                PhoneNumber = dto.PhoneNumber,
+                Phone = dto.Phone,
                 Address = dto.Address,
+                Education = dto.Education,
+                Experience = dto.Experience,
+                Skills = dto.Skills,
+                Languages = dto.Languages,
+                LinkedIn = dto.LinkedIn,
+                Portfolio = dto.Portfolio,
+                Bio = dto.Bio,
                 VerificationCode = code,
                 CodeExpiration = expiration
             };
@@ -117,8 +124,15 @@ namespace backend.Services
                 PasswordHash = pending.PasswordHash,
                 PasswordSalt = pending.PasswordSalt,
                 Role = pending.Role,
-                PhoneNumber = pending.PhoneNumber,
+                Phone = pending.Phone,
                 Address = pending.Address,
+                Education = pending.Education,
+                Experience = pending.Experience,
+                Skills = pending.Skills,
+                Languages = pending.Languages,
+                LinkedIn = pending.LinkedIn,
+                Portfolio = pending.Portfolio,
+                Bio = pending.Bio,
                 CreatedAt = DateTime.UtcNow,
                 TwoFactorEnabled = true
             };
@@ -239,8 +253,15 @@ namespace backend.Services
                     new Claim(ClaimTypes.Role, user.Role),
                     new Claim(ClaimTypes.GivenName, user.FirstName),
                     new Claim(ClaimTypes.Surname, user.LastName),
-                    new Claim("PhoneNumber", user.PhoneNumber ?? ""),
-                    new Claim("Address", user.Address ?? "")
+                    new Claim("Phone", user.Phone ?? ""),
+                    new Claim("Address", user.Address ?? ""),
+                    new Claim("Education", user.Education ?? ""),
+                    new Claim("Experience", user.Experience ?? ""),
+                    new Claim("Skills", user.Skills ?? ""),
+                    new Claim("Languages", user.Languages ?? ""),
+                    new Claim("LinkedIn", user.LinkedIn ?? ""),
+                    new Claim("Portfolio", user.Portfolio ?? ""),
+                    new Claim("Bio", user.Bio ?? "")
                 }),
                 Expires = DateTime.UtcNow.AddDays(7),
                 SigningCredentials = new SigningCredentials(
