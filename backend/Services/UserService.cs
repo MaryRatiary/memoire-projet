@@ -64,8 +64,8 @@ namespace backend.Services
                 Console.WriteLine($"[DEBUG] Existing LastName: '{existingUser.LastName}'");
 
                 // Helper function to handle partial updates
-                string UpdateField(string newValue, string existingValue) =>
-                    string.IsNullOrWhiteSpace(newValue) ? existingValue : newValue.Trim();
+                string UpdateField(string? newValue, string? existingValue) =>
+                    newValue ?? existingValue ?? string.Empty;
 
                 var updatedFields = new User
                 {
@@ -83,11 +83,11 @@ namespace backend.Services
                     LinkedIn = UpdateField(updatedUser.LinkedIn, existingUser.LinkedIn),
                     Portfolio = UpdateField(updatedUser.Portfolio, existingUser.Portfolio),
                     Bio = UpdateField(updatedUser.Bio, existingUser.Bio),
-                        // Always update photo fields regardless of current value
-                    ProfilePhotoUrl = updatedUser.ProfilePhotoUrl,
-                    ProfilePhotoData = updatedUser.ProfilePhotoData,
-                    CoverPhotoUrl = updatedUser.CoverPhotoUrl,
-                    CoverPhotoData = updatedUser.CoverPhotoData,
+                        // Update photo fields only if new values are not null
+                    ProfilePhotoUrl = updatedUser.ProfilePhotoUrl ?? existingUser.ProfilePhotoUrl,
+                    ProfilePhotoData = updatedUser.ProfilePhotoData ?? existingUser.ProfilePhotoData,
+                    CoverPhotoUrl = updatedUser.CoverPhotoUrl ?? existingUser.CoverPhotoUrl,
+                    CoverPhotoData = updatedUser.CoverPhotoData ?? existingUser.CoverPhotoData,
                     
                     // Preserve sensitive and system fields
                     PasswordHash = existingUser.PasswordHash,
@@ -139,6 +139,16 @@ namespace backend.Services
                     Console.WriteLine($"[DEBUG] Comparing: '{oldValue}' with '{newValue}'");
                     return oldValue != newValue;
                 }
+
+                // Méthode spécifique pour gérer les champs de photos
+                string? UpdatePhotoField(string? newValue, string? existingValue) =>
+                    newValue ?? existingValue;
+
+                // Mettre à jour les champs de photos
+                updatedFields.ProfilePhotoUrl = UpdatePhotoField(updatedUser.ProfilePhotoUrl, existingUser.ProfilePhotoUrl);
+                updatedFields.ProfilePhotoData = UpdatePhotoField(updatedUser.ProfilePhotoData, existingUser.ProfilePhotoData);
+                updatedFields.CoverPhotoUrl = UpdatePhotoField(updatedUser.CoverPhotoUrl, existingUser.CoverPhotoUrl);
+                updatedFields.CoverPhotoData = UpdatePhotoField(updatedUser.CoverPhotoData, existingUser.CoverPhotoData);
 
                 // Log all field changes
                 if (IsStringChanged(existingUser.FirstName, updatedFields.FirstName)) 
@@ -193,25 +203,57 @@ namespace backend.Services
                 }
                 
                 // Créer l'update definition qui inclut tous les champs
-                var updateDoc = new BsonDocument("$set", new BsonDocument
+                var bsonDoc = new BsonDocument();
+                
+                // Helper method to safely add fields
+                void AddField(string name, string value, bool isPhotoField = false)
                 {
-                    { "FirstName", updatedFields.FirstName },
-                    { "LastName", updatedFields.LastName },
-                    { "Email", updatedFields.Email },
-                    { "Phone", updatedFields.Phone },
-                    { "Address", updatedFields.Address },
-                    { "Education", updatedFields.Education },
-                    { "Experience", updatedFields.Experience },
-                    { "Skills", updatedFields.Skills },
-                    { "Languages", updatedFields.Languages },
-                    { "LinkedIn", updatedFields.LinkedIn },
-                    { "Portfolio", updatedFields.Portfolio },
-                    { "Bio", updatedFields.Bio },
-                    { "ProfilePhotoUrl", updatedUser.ProfilePhotoUrl == null ? BsonNull.Value : new BsonString(updatedUser.ProfilePhotoUrl) },
-                    { "ProfilePhotoData", updatedUser.ProfilePhotoData == null ? BsonNull.Value : new BsonString(updatedUser.ProfilePhotoData) },
-                    { "CoverPhotoUrl", updatedUser.CoverPhotoUrl == null ? BsonNull.Value : new BsonString(updatedUser.CoverPhotoUrl) },
-                    { "CoverPhotoData", updatedUser.CoverPhotoData == null ? BsonNull.Value : new BsonString(updatedUser.CoverPhotoData) }
-                });
+                    if (isPhotoField)
+                    {
+                        // Pour les champs photo, on préserve la valeur existante si la nouvelle est une chaîne vide
+                        if (string.IsNullOrEmpty(value))
+                        {
+                            var existingValue = existingUser.GetType().GetProperty(name)?.GetValue(existingUser) as string;
+                            bsonDoc.Add(name, existingValue != null ? new BsonString(existingValue) : BsonNull.Value);
+                        }
+                        else
+                        {
+                            bsonDoc.Add(name, new BsonString(value));
+                        }
+                    }
+                    else
+                    {
+                        // Pour les autres champs, comportement normal
+                        if (value != null)
+                        {
+                            bsonDoc.Add(name, new BsonString(value));
+                        }
+                        else
+                        {
+                            bsonDoc.Add(name, BsonNull.Value);
+                        }
+                    }
+                }
+
+                // Add all fields
+                AddField("FirstName", updatedFields.FirstName);
+                AddField("LastName", updatedFields.LastName);
+                AddField("Email", updatedFields.Email);
+                AddField("Phone", updatedFields.Phone);
+                AddField("Address", updatedFields.Address);
+                AddField("Education", updatedFields.Education);
+                AddField("Experience", updatedFields.Experience);
+                AddField("Skills", updatedFields.Skills);
+                AddField("Languages", updatedFields.Languages);
+                AddField("LinkedIn", updatedFields.LinkedIn);
+                AddField("Portfolio", updatedFields.Portfolio);
+                AddField("Bio", updatedFields.Bio);
+                AddField("ProfilePhotoUrl", updatedUser.ProfilePhotoUrl, true);
+                AddField("ProfilePhotoData", updatedUser.ProfilePhotoData, true);
+                AddField("CoverPhotoUrl", updatedUser.CoverPhotoUrl, true);
+                AddField("CoverPhotoData", updatedUser.CoverPhotoData, true);
+
+                var updateDoc = new BsonDocument("$set", bsonDoc);
 
                 var result = await _users.UpdateOneAsync(
                     x => x.Id == id,
@@ -246,30 +288,20 @@ namespace backend.Services
             return await GetByEmailAsync(email);
         }
 
-        public async Task<bool> UpdateProfilePhotoAsync(string userId, string photoUrl)
+        public async Task<bool> UpdateProfilePhotoAsync(string userId, string photoUrl, string base64Data)
         {
-            var update = Builders<User>.Update.Set(u => u.ProfilePhotoUrl, photoUrl);
+            var update = Builders<User>.Update
+                .Set(u => u.ProfilePhotoUrl, photoUrl)
+                .Set(u => u.ProfilePhotoData, base64Data);
             var result = await _users.UpdateOneAsync(u => u.Id == userId, update);
             return result.ModifiedCount > 0;
         }
 
-        public async Task<bool> UpdateCoverPhotoAsync(string userId, string coverUrl)
+        public async Task<bool> UpdateCoverPhotoAsync(string userId, string coverUrl, string base64Data)
         {
-            var update = Builders<User>.Update.Set(u => u.CoverPhotoUrl, coverUrl);
-            var result = await _users.UpdateOneAsync(u => u.Id == userId, update);
-            return result.ModifiedCount > 0;
-        }
-
-        public async Task<bool> UpdateProfilePhotoDataAsync(string userId, string base64Data)
-        {
-            var update = Builders<User>.Update.Set(u => u.ProfilePhotoData, base64Data);
-            var result = await _users.UpdateOneAsync(u => u.Id == userId, update);
-            return result.ModifiedCount > 0;
-        }
-
-        public async Task<bool> UpdateCoverPhotoDataAsync(string userId, string base64Data)
-        {
-            var update = Builders<User>.Update.Set(u => u.CoverPhotoData, base64Data);
+            var update = Builders<User>.Update
+                .Set(u => u.CoverPhotoUrl, coverUrl)
+                .Set(u => u.CoverPhotoData, base64Data);
             var result = await _users.UpdateOneAsync(u => u.Id == userId, update);
             return result.ModifiedCount > 0;
         }

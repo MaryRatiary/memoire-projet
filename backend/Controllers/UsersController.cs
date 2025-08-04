@@ -170,28 +170,39 @@ namespace backend.Controllers
         {
             try
             {
-                var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 if (string.IsNullOrEmpty(userId))
                 {
-                    return Unauthorized(new { message = "Utilisateur non authentifié" });
+                    return Unauthorized();
                 }
 
-                var user = await _userService.GetAsync(userId);
-                if (user == null)
+                // Convertir l'image en base64 si ce n'est pas déjà fait
+                string base64Data = dto.PhotoData;
+                if (string.IsNullOrEmpty(base64Data))
                 {
-                    return NotFound(new { message = "Utilisateur non trouvé" });
+                    // Si aucune donnée base64 n'est fournie, essayer de lire le fichier
+                    if (!string.IsNullOrEmpty(dto.PhotoUrl))
+                    {
+                        var filePath = Path.Combine(_webHostEnvironment.WebRootPath, dto.PhotoUrl.TrimStart('/'));
+                        if (System.IO.File.Exists(filePath))
+                        {
+                            var bytes = await System.IO.File.ReadAllBytesAsync(filePath);
+                            base64Data = Convert.ToBase64String(bytes);
+                        }
+                    }
                 }
 
-                // Update user's profile photo
-                user.ProfilePhotoUrl = dto.Base64Data;
-                await _userService.UpdateAsync(userId, user);
+                var result = await _userService.UpdateProfilePhotoAsync(userId, dto.PhotoUrl, base64Data);
+                if (!result)
+                {
+                    return BadRequest("Failed to update profile photo");
+                }
 
-                return Ok(new { message = "Photo de profil mise à jour avec succès" });
+                return Ok(new { message = "Profile photo updated successfully", photoUrl = dto.PhotoUrl, photoData = base64Data });
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error updating profile photo: {ex.Message}");
-                return StatusCode(500, new { message = "Erreur lors de la mise à jour de la photo de profil" });
+                return StatusCode(500, $"Error updating profile photo: {ex.Message}");
             }
         }
 
