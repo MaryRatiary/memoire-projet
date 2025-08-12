@@ -9,6 +9,19 @@ using backend.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Configuration CORS
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
+
+// La configuration des endpoints est gérée via launchSettings.json
+
 // Configuration MongoDB
 var conventionPack = new ConventionPack 
 { 
@@ -109,7 +122,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowFrontend",
         policy =>
         {
-            policy.WithOrigins("http://localhost:5173") // Port Vite par défaut
+            policy.SetIsOriginAllowed(origin => true) // Autoriser toutes les origines en développement
                   .AllowAnyHeader()
                   .AllowAnyMethod()
                   .AllowCredentials();
@@ -124,6 +137,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+// Activer CORS pour le frontend
+app.UseCors("AllowFrontend");
 
 // Configurer les fichiers statiques
 app.UseStaticFiles(new StaticFileOptions

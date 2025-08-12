@@ -28,15 +28,19 @@ namespace backend.Controllers
             try
             {
                 var token = Request.Cookies["auth_token"];
-                if (string.IsNullOrEmpty(token)) return Unauthorized();
+                if (string.IsNullOrEmpty(token)) return Unauthorized(new { message = "Token manquant" });
+
                 var authService = HttpContext.RequestServices.GetService(typeof(AuthService)) as AuthService;
+                if (authService == null) return StatusCode(500, new { message = "Service d'authentification non disponible" });
+
                 var session = await authService._activeSessions.Find(
                     Builders<ActiveSession>.Filter.Eq(s => s.Token, token)
                 ).FirstOrDefaultAsync();
                 if (session == null || (session.ExpiresAt.HasValue && session.ExpiresAt < DateTime.UtcNow))
                     return Unauthorized(new { message = "Session expirée ou invalide" });
+
                 var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(userId)) return Unauthorized();
+                if (string.IsNullOrEmpty(userId)) return Unauthorized(new { message = "Utilisateur non identifié" });
                 var savedJobs = await _savedJobService.GetByUserIdAsync(userId);
                 var allJobs = await _jobOfferService.GetAsync();
                 var result = savedJobs.Select(saved => new {

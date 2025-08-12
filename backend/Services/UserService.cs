@@ -33,6 +33,19 @@ namespace backend.Services
         public async Task RemoveAsync(string id) =>
             await _users.DeleteOneAsync(x => x.Id == id);
 
+        // Compare string fields with empty string handling
+        private bool IsStringChanged(string? oldValue, string? newValue)
+        {
+            // Traiter les deux chaînes comme potentiellement nulles
+            if (string.IsNullOrEmpty(oldValue) && string.IsNullOrEmpty(newValue)) return false;
+            if (string.IsNullOrEmpty(oldValue) || string.IsNullOrEmpty(newValue)) return true;
+            return oldValue != newValue;
+        }
+
+        // Méthode spécifique pour gérer les champs de photos
+        private string? UpdatePhotoField(string? newValue, string? existingValue) =>
+            newValue ?? existingValue;
+
         public async Task UpdateAsync(string id, User updatedUser)
         {
             Console.WriteLine($"[DEBUG] UserService.UpdateAsync - Début de la mise à jour pour l'ID: {id}");
@@ -83,7 +96,7 @@ namespace backend.Services
                     LinkedIn = UpdateField(updatedUser.LinkedIn, existingUser.LinkedIn),
                     Portfolio = UpdateField(updatedUser.Portfolio, existingUser.Portfolio),
                     Bio = UpdateField(updatedUser.Bio, existingUser.Bio),
-                        // Update photo fields only if new values are not null
+                    // Update photo fields only if new values are not null
                     ProfilePhotoUrl = updatedUser.ProfilePhotoUrl ?? existingUser.ProfilePhotoUrl,
                     ProfilePhotoData = updatedUser.ProfilePhotoData ?? existingUser.ProfilePhotoData,
                     CoverPhotoUrl = updatedUser.CoverPhotoUrl ?? existingUser.CoverPhotoUrl,
@@ -124,26 +137,6 @@ namespace backend.Services
                         hasChanges = true;
                     }
                 }
-
-                // Compare string fields with empty string handling
-                bool IsStringChanged(string oldValue, string newValue)
-                {
-                    // If new value is empty/null, no change
-                    if (string.IsNullOrWhiteSpace(newValue))
-                        return false;
-
-                    // Normalize strings for comparison
-                    oldValue = oldValue?.Trim() ?? "";
-                    newValue = newValue.Trim();
-                    
-                    Console.WriteLine($"[DEBUG] Comparing: '{oldValue}' with '{newValue}'");
-                    return oldValue != newValue;
-                }
-
-                // Méthode spécifique pour gérer les champs de photos
-                string? UpdatePhotoField(string? newValue, string? existingValue) =>
-                    newValue ?? existingValue;
-
                 // Mettre à jour les champs de photos
                 updatedFields.ProfilePhotoUrl = UpdatePhotoField(updatedUser.ProfilePhotoUrl, existingUser.ProfilePhotoUrl);
                 updatedFields.ProfilePhotoData = UpdatePhotoField(updatedUser.ProfilePhotoData, existingUser.ProfilePhotoData);
@@ -181,7 +174,6 @@ namespace backend.Services
                 if (IsStringChanged(existingUser.Bio, updatedFields.Bio)) 
                     LogChange("Bio", existingUser.Bio, updatedFields.Bio);
 
-                // Handle photo fields with special null/empty handling
                 void LogPhotoChange<T>(string field, T oldValue, T newValue)
                 {
                     Console.WriteLine($"[DEBUG] Checking {field} - Old: '{oldValue}', New: '{newValue}'");
@@ -201,12 +193,11 @@ namespace backend.Services
                 {
                     Console.WriteLine("[DEBUG] No changes detected in any fields");
                 }
-                
                 // Créer l'update definition qui inclut tous les champs
                 var bsonDoc = new BsonDocument();
                 
                 // Helper method to safely add fields
-                void AddField(string name, string value, bool isPhotoField = false)
+                void AddField(string name, string? value, bool isPhotoField = false)
                 {
                     if (isPhotoField)
                     {

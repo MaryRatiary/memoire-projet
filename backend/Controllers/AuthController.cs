@@ -112,17 +112,28 @@ public class AuthController : ControllerBase
         {
             try
             {
+                _logger.LogInformation($"Tentative de connexion pour l'email: {dto.Email}");
+                
                 var (user, requiresTwoFactor) = await _authService.AuthenticateAsync(dto);
+                
                 if (user == null)
+                {
+                    _logger.LogWarning($"Échec de connexion pour l'email: {dto.Email} - Utilisateur non trouvé ou mot de passe incorrect");
                     return Unauthorized(new { message = "Email ou mot de passe incorrect" });
+                }
 
                 if (requiresTwoFactor)
                 {
+                    _logger.LogInformation($"2FA requis pour l'email: {dto.Email}");
                     return Ok(new { requiresTwoFactor = true, email = user.Email });
                 }
 
                 var token = _authService.GenerateJwtToken(user);
+                _logger.LogInformation($"Token généré pour l'utilisateur: {user.Id}");
+                
                 SetAuthCookie(token);
+                _logger.LogInformation("Cookie d'authentification défini");
+
                 // Enregistrer la session en base
                 var session = new ActiveSession
                 {
@@ -132,12 +143,16 @@ public class AuthController : ControllerBase
                     ExpiresAt = DateTime.UtcNow.AddDays(7)
                 };
                 await _authService._activeSessions.InsertOneAsync(session);
-                return Ok(new AuthResult { Token = token, User = user.ToDto() });
+                _logger.LogInformation($"Session créée pour l'utilisateur: {user.Id}");
+
+                var response = new AuthResult { Token = token, User = user.ToDto() };
+                _logger.LogInformation("Connexion réussie, envoi de la réponse");
+                return Ok(response);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Erreur lors de la connexion");
-                return StatusCode(500, new { message = "Une erreur est survenue lors de la connexion" });
+                _logger.LogError(ex, $"Erreur lors de la connexion pour l'email: {dto.Email}");
+                return StatusCode(500, new { message = "Une erreur est survenue lors de la connexion", details = ex.Message });
             }
         }
 
