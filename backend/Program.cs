@@ -49,6 +49,7 @@ builder.Services.AddSingleton<backend.Services.AuthService>();
 builder.Services.AddSingleton<backend.Services.TwoFactorService>();
 builder.Services.AddSingleton<backend.Services.NotificationService>();
 builder.Services.AddSingleton<backend.Services.SavedJobService>();
+builder.Services.AddScoped<backend.Services.MessageService>();
 builder.Services.AddSingleton<backend.Services.IEmailService, backend.Services.EmailService>();
 
 builder.Services.AddControllers();

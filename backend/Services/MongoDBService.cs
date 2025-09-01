@@ -51,5 +51,12 @@ namespace backend.Services
             var filter = Builders<JobOffer>.Filter.ElemMatch(x => x.SavedBy, userId);
             return await _jobOffersCollection.Find(filter).ToListAsync();
         }
+
+        public IMongoCollection<T> GetCollection<T>(string name)
+        {
+            var mongoClient = new MongoClient(_jobOffersCollection.Database.Client.Settings);
+            var mongoDatabase = mongoClient.GetDatabase(_jobOffersCollection.Database.DatabaseNamespace.DatabaseName);
+            return mongoDatabase.GetCollection<T>(name);
+        }
     }
 }

@@ -1,3 +1,4 @@
+using MongoDB.Driver;
 using backend.Models;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -17,5 +18,6 @@ namespace backend.Services
         Task<JobStats> GetJobStatsAsync(string jobOfferId);
         Task IncrementViewsAsync(string jobOfferId);
         Task<List<JobOffer>> GetSavedJobsForUser(string userId);
+        IMongoCollection<T> GetCollection<T>(string name);
     }
 }

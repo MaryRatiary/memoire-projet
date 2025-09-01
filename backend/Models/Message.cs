@@ -1,6 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 using System.ComponentModel.DataAnnotations;
+using System;
 
 namespace backend.Models
 {
@@ -8,24 +9,34 @@ namespace backend.Models
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public required string Id { get; set; }
+        public string Id { get; set; } = null!;
 
         [Required]
         [BsonElement("SenderId")]
-        public required string SenderId { get; set; }
+        public string SenderId { get; set; } = null!;
 
         [Required]
-        [BsonElement("ReceiverId")]
-        public required string ReceiverId { get; set; }
+        [BsonElement("RecipientId")]
+        public string RecipientId { get; set; } = null!;
 
-        [Required]
         [BsonElement("Content")]
-        public required string Content { get; set; }
+        public string? Content { get; set; }
 
         [BsonElement("SentAt")]
         public DateTime SentAt { get; set; } = DateTime.UtcNow;
 
-        [BsonElement("ReadAt")]
-        public DateTime? ReadAt { get; set; }
+        [BsonElement("IsRead")]
+        public bool IsRead { get; set; } = false;
+
+        // For reply functionality
+        [BsonRepresentation(BsonType.ObjectId)]
+        public string? ParentMessageId { get; set; }
+
+        // Attachment fields
+        [BsonElement("AttachmentUrl")]
+        public string? AttachmentUrl { get; set; }
+
+        [BsonElement("AttachmentType")]
+        public string? AttachmentType { get; set; } // e.g., "image", "pdf", "doc"
     }
 }
