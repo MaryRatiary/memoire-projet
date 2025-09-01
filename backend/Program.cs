@@ -46,7 +46,11 @@ builder.Services.AddSingleton<backend.Services.UserService>();
 builder.Services.AddSingleton<backend.Services.ApplicationService>();
 builder.Services.AddSingleton<backend.Services.CommentService>();
 builder.Services.AddSingleton<backend.Services.AuthService>();
-builder.Services.AddSingleton<backend.Services.TwoFactorService>();
+builder.Services.AddSingleton<backend.Services.TwoFactorService>(sp =>
+{
+    var emailService = sp.GetRequiredService<backend.Services.IEmailService>();
+    return new backend.Services.TwoFactorService(emailService);
+});
 builder.Services.AddSingleton<backend.Services.NotificationService>();
 builder.Services.AddSingleton<backend.Services.SavedJobService>();
 builder.Services.AddScoped<backend.Services.MessageService>();
