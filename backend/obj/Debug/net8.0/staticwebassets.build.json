@@ -1,6 +1,6 @@
 {
   "Version": 1,
-  "Hash": "Dt9gKPue7amCQHgILNq474o9PMn+9EVTUnhHXopdbEE=",
+  "Hash": "DGCiSY/2v6A256wQw+LnX59PsYkJwAVo0Hyhxrpz4lY=",
   "Source": "backend",
   "BasePath": "_content/backend",
   "Mode": "Default",
@@ -433,6 +433,25 @@
       "CopyToOutputDirectory": "Never",
       "CopyToPublishDirectory": "PreserveNewest",
       "OriginalItemSpec": "wwwroot/uploads/profiles/62937865-642e-47c8-ba37-5fbaf68ab274.jpg"
+    },
+    {
+      "Identity": "/Users/RatiaryMario/memoire/backend/wwwroot/uploads/profiles/6c9f7f40-b606-4631-98a6-7407f53e033d.jpg",
+      "SourceId": "backend",
+      "SourceType": "Discovered",
+      "ContentRoot": "/Users/RatiaryMario/memoire/backend/wwwroot/",
+      "BasePath": "_content/backend",
+      "RelativePath": "uploads/profiles/6c9f7f40-b606-4631-98a6-7407f53e033d.jpg",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot/uploads/profiles/6c9f7f40-b606-4631-98a6-7407f53e033d.jpg"
     },
     {
       "Identity": "/Users/RatiaryMario/memoire/backend/wwwroot/uploads/profiles/7795eb58-5e2e-46b4-bc42-37dcefcae265.jpg",
