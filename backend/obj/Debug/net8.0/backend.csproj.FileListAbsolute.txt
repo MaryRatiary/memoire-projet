@@ -52,3 +52,4 @@
 /Users/RatiaryMario/memoire/backend/bin/Debug/net8.0/System.Security.Cryptography.Pkcs.dll
 /Users/RatiaryMario/memoire/backend/bin/Debug/net8.0/runtimes/win/lib/net8.0/System.Security.Cryptography.Pkcs.dll
 /Users/RatiaryMario/memoire/backend/bin/Debug/net8.0/backend.staticwebassets.runtime.json
+/Users/RatiaryMario/memoire/backend/obj/Debug/net8.0/backend.sourcelink.json
